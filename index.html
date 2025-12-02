@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>太空射擊遊戲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0f172a; /* 深藍色背景 */
+            overflow: hidden; /* 隱藏滾動條 */
+        }
+        .font-press-start {
+            font-family: 'Press Start 2P', cursive;
+        }
+        canvas {
+            background-color: #1e293b; /* 遊戲畫布背景色 */
+            border-radius: 0.5rem;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+        }
+        /* 自定義按鈕樣式 */
+        .custom-btn {
+            background: linear-gradient(45deg, #38bdf8, #6366f1);
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px 0 rgba(56, 189, 248, 0.4);
+        }
+        .custom-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px 0 rgba(56, 189, 248, 0.6);
+        }
+        /* 技能解鎖提示 */
+        #skillNotification {
+            transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen text-white p-4">
+
+    <div id="game-container" class="relative flex flex-col items-center">
+        <h1 class="text-4xl md:text-5xl font-press-start mb-2 text-cyan-300" style="text-shadow: 0 0 10px #06b6d4;">太空射擊</h1>
+        <p class="text-slate-400 mb-4">↑ ← ↓ → 移動, [空白鍵] 射擊, [B] 使用炸彈</p>
+        
+        <div class="flex justify-between w-full max-w-2xl px-2 mb-2">
+            <div class="flex space-x-6">
+                <div class="text-lg font-press-start">分數: <span id="scoreEl">0</span></div>
+                <div class="text-lg font-press-start">生命: <span id="livesEl">3</span></div>
+                <div class="text-lg font-press-start">擊殺: <span id="killCountEl">0</span></div>
+            </div>
+            <div class="text-lg font-press-start">炸彈: <span id="bombsEl">0</span></div>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 技能解鎖提示 -->
+        <div id="skillNotification" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-black bg-opacity-80 p-6 rounded-lg border-2 border-cyan-400 text-center opacity-0 transform scale-90 pointer-events-none">
+            <h3 class="text-2xl font-press-start text-yellow-300">技能解鎖！</h3>
+            <p id="skillText" class="text-lg mt-2"></p>
+        </div>
+
+
+        <!-- 開始畫面 -->
+        <div id="startScreen" class="absolute inset-0 z-50 bg-slate-900/90 backdrop-blur-sm flex flex-col justify-center items-center rounded-lg text-center p-8">
+            <h2 class="text-4xl font-press-start text-cyan-300 mb-4 drop-shadow-[0_0_10px_rgba(6,182,212,0.8)]">準備好了嗎？</h2>
+            <p class="text-slate-300 mb-8 max-w-md font-bold">擊落敵機，保衛宇宙！</p>
+            <button id="startButton" class="custom-btn font-press-start text-white text-xl font-bold py-4 px-8 rounded-lg animate-pulse">
+                開始遊戲
+            </button>
+            <div class="bg-slate-800/50 p-4 rounded-lg mt-8 border border-slate-700">
+                <p class="text-slate-400 text-sm leading-loose font-press-start">
+                    [↑↓←→] 移動<br>
+                    [空白鍵] 射擊<br>
+                    [B] 炸彈
+                </p>
+            </div>
+        </div>
+
+        <!-- 遊戲結束畫面 (優化版) -->
+        <div id="gameOverScreen" class="absolute inset-0 z-50 bg-slate-900/95 backdrop-blur-md flex flex-col justify-center items-center rounded-lg text-center p-8 hidden transition-all duration-300">
+            <!-- 放大標題 -->
+            <h2 class="text-6xl md:text-7xl font-press-start text-red-500 mb-4 drop-shadow-[0_0_15px_rgba(239,68,68,0.8)]">遊戲結束</h2>
+            <!-- 放大副標題 -->
+            <div class="text-cyan-400 font-press-start text-lg mb-8 tracking-widest opacity-80">MISSION FAILED</div>
+            
+            <!-- 成績面板 -->
+            <div class="bg-slate-800/90 p-8 rounded-xl border-2 border-slate-700 shadow-2xl mb-8 w-full max-w-md transform transition-transform duration-300 hover:scale-105 hover:border-cyan-500/50">
+                <!-- 放大分數標籤 -->
+                <p class="text-slate-400 mb-4 font-press-start text-sm uppercase tracking-widest">最終分數</p>
+                <!-- 放大分數數字 -->
+                <p id="finalScore" class="text-6xl md:text-7xl font-press-start text-yellow-400 drop-shadow-[0_0_10px_rgba(250,204,21,0.6)] mb-8">0</p>
+                
+                <div class="grid grid-cols-2 gap-6 border-t border-slate-700 pt-6">
+                    <div class="bg-slate-900/50 p-4 rounded">
+                        <!-- 放大統計標籤 -->
+                        <p class="text-xs text-slate-500 mb-2 font-press-start">總擊殺</p>
+                        <!-- 放大統計數字 -->
+                        <p id="finalKills" class="text-2xl text-green-400 font-press-start">0</p>
+                    </div>
+                    <div class="bg-slate-900/50 p-4 rounded">
+                        <p class="text-xs text-slate-500 mb-2 font-press-start">剩餘炸彈</p>
+                        <p id="finalBombs" class="text-2xl text-cyan-400 font-press-start">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 放大按鈕文字 -->
+            <button id="restartButton" class="custom-btn font-press-start text-white text-2xl font-bold py-6 px-12 rounded-full shadow-[0_0_20px_rgba(56,189,248,0.4)] hover:shadow-[0_0_30px_rgba(56,189,248,0.7)] active:scale-95 transition-all">
+                重新開始
+            </button>
+            
+            <!-- 放大提示文字 -->
+            <div class="mt-8 text-slate-500 text-sm font-press-start">
+                按 [R] 鍵快速重來
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DOM 元素 ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('scoreEl');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const startButton = document.getElementById('startButton');
+        const restartButton = document.getElementById('restartButton');
+        const finalScore = document.getElementById('finalScore');
+        const bombsEl = document.getElementById('bombsEl');
+        const livesEl = document.getElementById('livesEl');
+        const killCountEl = document.getElementById('killCountEl');
+        const skillNotification = document.getElementById('skillNotification');
+        const skillText = document.getElementById('skillText');
+
+        // --- 遊戲設定 ---
+        let canvasWidth = Math.min(window.innerWidth - 20, 700);
+        let canvasHeight = Math.min(window.innerHeight - 150, 500);
+        canvas.width = canvasWidth;
+        canvas.height = canvasHeight;
+
+        let score = 0;
+        let animationId;
+        let isGameOver = false;
+        let lives;
+        let isInvincible;
+        let isSpreadShotActive = false;
+        let spreadShotTimerId;
+        let killCount; // 新增：擊殺計數器
+        
+        // --- 視覺優化變數 ---
+        let stars = []; // 星空背景
+        let shakeDuration = 0; // 震動持續時間
+        
+        // --- 技能相關變數 ---
+        let shootCooldown = 400; // 初始射擊冷卻時間(毫秒)
+        let lastShotTime = 0;
+        let unlockedSkills = {};
+        let bombs = 0;
+        let nextBombUnlockScore;
+        let speedLevel = 0;
+        let nextSpeedIncreaseScore;
+        let enemySpawnRate; // in ms
+        let nextSpawnRateDecreaseScore;
+        let spawnTimeoutId; // To cancel the timeout loop
+        let gameStartTime; // 遊戲開始時間
+
+        // --- 遊戲物件類別 ---
+        
+        // 星星背景
+        class Star {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 2;
+                this.speed = Math.random() * 2 + 0.5; // 隨機速度創造層次感
+                this.opacity = Math.random();
+            }
+
+            draw() {
+                ctx.globalAlpha = this.opacity;
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0; // 重置透明度
+            }
+
+            update() {
+                this.y += this.speed * (1 + speedLevel * 0.1); // 隨著遊戲速度變快
+                if (this.y > canvas.height) {
+                    this.y = 0;
+                    this.x = Math.random() * canvas.width;
+                }
+                this.draw();
+            }
+        }
+
+        // 玩家
+        class Player {
+            constructor() {
+                this.width = 50;
+                this.height = 30;
+                this.x = canvas.width / 2 - this.width / 2;
+                this.y = canvas.height - this.height - 20;
+                this.velocity = { x: 0, y: 0 };
+            }
+
+            draw() {
+                if (isInvincible && Math.floor(Date.now() / 150) % 2 === 0) {
+                    return; // 無敵閃爍
+                }
+            
+                ctx.save();
+                
+                // --- 視覺優化：機身傾斜效果 ---
+                // 移動到玩家中心點
+                const centerX = this.x + this.width / 2;
+                const centerY = this.y + this.height / 2;
+                ctx.translate(centerX, centerY);
+                
+                // 根據水平速度計算傾斜角度
+                const tiltAngle = (this.velocity.x / 10) * 0.3; 
+                ctx.rotate(tiltAngle);
+
+                // 因為已經 translate 到中心，繪圖坐標要修正回相對中心的位置
+                const drawX = -this.width / 2;
+                const drawY = -this.height / 2;
+
+                // 1. 引擎光暈 (Shadow Blur)
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = '#38bdf8';
+
+                // 2. 主機身 (漸層金屬質感)
+                const bodyGradient = ctx.createLinearGradient(drawX, drawY, drawX, drawY + this.height);
+                bodyGradient.addColorStop(0, '#e2e8f0'); // 淺灰
+                bodyGradient.addColorStop(0.5, '#64748b'); // 深灰
+                bodyGradient.addColorStop(1, '#0f172a'); // 近黑
+                
+                ctx.fillStyle = bodyGradient;
+                ctx.beginPath();
+                ctx.moveTo(drawX + this.width / 2, drawY); // 機頭
+                ctx.lineTo(drawX, drawY + this.height * 0.8); // 左翼尖
+                ctx.lineTo(drawX + this.width * 0.2, drawY + this.height); // 左後
+                ctx.lineTo(drawX + this.width * 0.8, drawY + this.height); // 右後
+                ctx.lineTo(drawX + this.width, drawY + this.height * 0.8); // 右翼尖
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.shadowBlur = 0; // 重置陰影
+
+                // 3. 駕駛艙 (發光玻璃)
+                ctx.fillStyle = '#22d3ee'; // 青色
+                ctx.beginPath();
+                ctx.moveTo(drawX + this.width / 2, drawY + this.height * 0.2);
+                ctx.lineTo(drawX + this.width * 0.4, drawY + this.height * 0.5);
+                ctx.lineTo(drawX + this.width * 0.6, drawY + this.height * 0.5);
+                ctx.closePath();
+                ctx.fill();
+                
+                // 4. 裝飾線條
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(drawX + this.width * 0.2, drawY + this.height * 0.6);
+                ctx.lineTo(drawX + this.width * 0.2, drawY + this.height);
+                ctx.moveTo(drawX + this.width * 0.8, drawY + this.height * 0.6);
+                ctx.lineTo(drawX + this.width * 0.8, drawY + this.height);
+                ctx.stroke();
+
+                // 5. 引擎噴射火焰 (動態閃爍)
+                const flameHeight = Math.random() * (this.height * 0.5) + (this.height * 0.2);
+                const flameGradient = ctx.createLinearGradient(0, drawY + this.height, 0, drawY + this.height + flameHeight);
+                flameGradient.addColorStop(0, '#facc15'); // 黃
+                flameGradient.addColorStop(1, 'rgba(239, 68, 68, 0)'); // 紅透明
+                
+                ctx.fillStyle = flameGradient;
+                ctx.beginPath();
+                ctx.moveTo(drawX + this.width * 0.3, drawY + this.height);
+                ctx.lineTo(drawX + this.width * 0.7, drawY + this.height);
+                ctx.lineTo(0, drawY + this.height + flameHeight); // 0 是因為 translate 到中心了，X軸中心是0
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            update() {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                // 邊界檢測
+                if (this.x < 0) this.x = 0;
+                if (this.x + this.width > canvas.width) this.x = canvas.width - this.width;
+                if (this.y < 0) this.y = 0;
+                if (this.y + this.height > canvas.height) this.y = canvas.height - this.height;
+                this.draw();
+            }
+
+            shoot() {
+                if (isSpreadShotActive) {
+                    // 散彈槍 (5發)
+                    bullets.push(new Bullet(this.x + this.width / 2, this.y, {x: -4, y: -9}));
+                    bullets.push(new Bullet(this.x + this.width / 2, this.y, {x: -2, y: -10}));
+                    bullets.push(new Bullet(this.x + this.width / 2, this.y, {x: 0, y: -10}));
+                    bullets.push(new Bullet(this.x + this.width / 2, this.y, {x: 2, y: -10}));
+                    bullets.push(new Bullet(this.x + this.width / 2, this.y, {x: 4, y: -9}));
+                } else if (unlockedSkills.tripleShot) {
+                    // 三連發
+                    bullets.push(new Bullet(this.x + this.width / 2, this.y, {x: -2, y: -10}));
+                    bullets.push(new Bullet(this.x + this.width / 2, this.y, {x: 0, y: -10}));
+                    bullets.push(new Bullet(this.x + this.width / 2, this.y, {x: 2, y: -10}));
+                } else {
+                    // 單發
+                    bullets.push(new Bullet(this.x + this.width / 2, this.y, {x: 0, y: -10}));
+                }
+            }
+        }
+
+        // 子彈
+        class Bullet {
+            constructor(x, y, velocity) {
+                this.width = 5;
+                this.height = 15;
+                this.x = x - this.width / 2;
+                this.y = y;
+                this.velocity = velocity;
+                this.color = '#fde047'; // 黃色
+            }
+
+            draw() {
+                ctx.save();
+                ctx.shadowBlur = 5;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                ctx.restore();
+            }
+
+            update() {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.draw();
+            }
+        }
+
+        // 敵人
+        class Enemy {
+            constructor() {
+                this.width = 40;
+                this.height = 40;
+                this.color = `hsl(${Math.random() * 360}, 70%, 50%)`; // 隨機顏色
+                
+                // 旋轉屬性 (給小行星使用)
+                this.angle = 0;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.1;
+
+                // --- 更新：敵人從四個方向隨機出現 ---
+                // 檢查遊戲是否已開始超過5秒
+                const timeElapsed = Date.now() - gameStartTime;
+                const allowBottomSpawn = timeElapsed > 5000; // 5000毫秒 = 5秒
+
+                let spawnSide;
+                if (allowBottomSpawn) {
+                    // 5秒後，敵人可以從4個方向出現
+                    spawnSide = Math.floor(Math.random() * 4);
+                } else {
+                    // 5秒內，敵人只能從上、右、左出現 (0, 1, 3)
+                    const spawnChoices = [0, 1, 3];
+                    spawnSide = spawnChoices[Math.floor(Math.random() * spawnChoices.length)];
+                }
+
+
+                switch(spawnSide) {
+                    case 0: // 上方
+                        this.x = Math.random() * (canvas.width - this.width);
+                        this.y = -this.height;
+                        break;
+                    case 1: // 右側
+                        this.x = canvas.width + this.width;
+                        this.y = Math.random() * (canvas.height - this.height);
+                        break;
+                    case 2: // 下方
+                        this.x = Math.random() * (canvas.width - this.width);
+                        this.y = canvas.height + this.height;
+                        break;
+                    case 3: // 左側
+                        this.x = -this.width;
+                        this.y = Math.random() * (canvas.height - this.height);
+                        break;
+                }
+
+
+                // 新增：隨機敵人造型
+                const shapes = ['square', 'triangle', 'asteroid', 'scout'];
+                this.shape = shapes[Math.floor(Math.random() * shapes.length)];
+
+                // 如果是小行星，產生不規則頂點
+                if (this.shape === 'asteroid') {
+                    this.radius = this.width / 2;
+                    const sides = Math.floor(Math.random() * 5) + 5; // 5到9個邊
+                    this.vertices = [];
+                    for (let i = 0; i < sides; i++) {
+                        const angle = (i / sides) * Math.PI * 2;
+                        const radius = this.radius * (Math.random() * 0.4 + 0.8); // 隨機半徑以製造崎嶇外觀
+                        this.vertices.push({
+                            x: Math.cos(angle) * radius,
+                            y: Math.sin(angle) * radius
+                        });
+                    }
+                }
+            }
+
+            draw() {
+                ctx.save();
+                // 設定發光效果，讓敵人看起來有能量
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = this.color;
+
+                switch(this.shape) {
+                    case 'square':
+                        this._drawSquare();
+                        break;
+                    case 'triangle':
+                        this._drawTriangle();
+                        break;
+                    case 'asteroid':
+                        this._drawAsteroid();
+                        break;
+                    case 'scout':
+                        this._drawScout();
+                        break;
+                    default:
+                        this._drawSquare();
+                }
+                ctx.restore();
+            }
+            
+            _drawSquare() {
+                // 重型方塊：增加內部核心細節
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                
+                // 內部裝甲線條
+                ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(this.x + 5, this.y + 5, this.width - 10, this.height - 10);
+                
+                // 核心
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.fillRect(this.x + this.width/2 - 5, this.y + this.height/2 - 5, 10, 10);
+            }
+
+            _drawTriangle() {
+                // 攔截機：更銳利的造型
+                ctx.beginPath();
+                ctx.moveTo(this.x + this.width / 2, this.y + this.height); // 底點
+                ctx.lineTo(this.x, this.y); // 左上點
+                ctx.lineTo(this.x + this.width, this.y); // 右上點
+                ctx.closePath();
+                ctx.fill();
+
+                // 加上中間的條紋
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.beginPath();
+                ctx.moveTo(this.x + this.width / 2, this.y + this.height - 5);
+                ctx.lineTo(this.x + this.width / 2 - 5, this.y + 10);
+                ctx.lineTo(this.x + this.width / 2 + 5, this.y + 10);
+                ctx.fill();
+            }
+
+            _drawAsteroid() {
+                // 小行星：加上旋轉效果
+                const centerX = this.x + this.radius;
+                const centerY = this.y + this.radius;
+                
+                ctx.translate(centerX, centerY);
+                ctx.rotate(this.angle);
+                
+                // 繪製不規則形狀 (相對於中心 0,0)
+                ctx.beginPath();
+                ctx.moveTo(this.vertices[0].x, this.vertices[0].y);
+                for (let i = 1; i < this.vertices.length; i++) {
+                    ctx.lineTo(this.vertices[i].x, this.vertices[i].y);
+                }
+                ctx.closePath();
+                
+                // 漸層質感
+                const grad = ctx.createRadialGradient(-5, -5, 2, 0, 0, this.radius);
+                grad.addColorStop(0, '#94a3b8');
+                grad.addColorStop(1, '#475569');
+                ctx.fillStyle = grad;
+                ctx.fill();
+                
+                // 隕石坑細節
+                ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                ctx.beginPath();
+                ctx.arc(this.radius * 0.3, this.radius * 0.3, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            _drawScout() {
+                const x = this.x;
+                const y = this.y;
+                const w = this.width;
+                const h = this.height;
+
+                // 偵察機：高科技菱形
+                ctx.beginPath();
+                ctx.moveTo(x + w / 2, y); // 頂點
+                ctx.lineTo(x + w, y + h / 2); // 右點
+                ctx.lineTo(x + w / 2, y + h); // 底點
+                ctx.lineTo(x, y + h / 2); // 左點
+                ctx.closePath();
+                ctx.fill();
+
+                // 兩側發光邊緣
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(x + w * 0.2, y + h * 0.4);
+                ctx.lineTo(x + w * 0.5, y + h * 0.1);
+                ctx.lineTo(x + w * 0.8, y + h * 0.4);
+                ctx.stroke();
+
+                // 駕駛艙 (半透明圓形)
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.beginPath();
+                ctx.arc(x + w / 2, y + h / 2, w / 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            update() {
+                // 更新：讓敵人追蹤玩家
+                const currentSpeed = 4 + speedLevel;
+                if (player) { // 確保玩家物件存在
+                    const angle = Math.atan2(player.y - this.y, player.x - this.x);
+                    const velocityX = Math.cos(angle) * currentSpeed;
+                    const velocityY = Math.sin(angle) * currentSpeed;
+
+                    this.x += velocityX;
+                    this.y += velocityY;
+                } else {
+                    // 如果玩家不存在（遊戲開始前），則直線下降
+                    this.y += currentSpeed;
+                }
+                
+                // 更新旋轉角度 (針對小行星)
+                this.angle += this.rotationSpeed;
+                
+                this.draw();
+            }
+        }
+        
+        // 爆炸粒子效果
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.radius = Math.random() * 3 + 1;
+                this.color = color;
+                this.velocity = {
+                    x: (Math.random() - 0.5) * 8, // 增加速度
+                    y: (Math.random() - 0.5) * 8
+                };
+                this.alpha = 1;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2, false);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 10; // 粒子發光
+                ctx.shadowColor = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            update() {
+                this.x += this.velocity.x * 0.95; // 摩擦力
+                this.y += this.velocity.y * 0.95;
+                this.alpha -= 0.03; // 加快消失
+                this.draw();
+            }
+        }
+
+
+        // --- 遊戲變數 ---
+        let player;
+        let bullets;
+        let enemies;
+        let particles;
+        let keys;
+        // let enemySpawnInterval; // 移除未使用的變數
+ 
+        // --- 初始化遊戲 ---
+        function init() {
+            score = 0;
+            isGameOver = false;
+            lives = 3;
+            isInvincible = false;
+            isSpreadShotActive = false;
+            if (spreadShotTimerId) clearTimeout(spreadShotTimerId);
+            killCount = 0; // 重置擊殺計數器
+            scoreEl.textContent = score;
+            livesEl.textContent = lives;
+            killCountEl.textContent = killCount;
+            finalScore.textContent = score;
+            
+            // 重置視覺變數
+            shakeDuration = 0;
+            stars = [];
+            for (let i = 0; i < 100; i++) { // 產生100顆星星
+                stars.push(new Star());
+            }
+ 
+            // 重置技能
+            bombs = 0;
+            bombsEl.textContent = bombs;
+            shootCooldown = 400;
+            unlockedSkills = {
+                initialBoost: false,
+                fastShoot: false,
+                tripleShot: false,
+                bomb: false,
+                infiniteAmmo: false
+            };
+            nextBombUnlockScore = 6500; // 6000分之後，第一個獎勵目標分數
+            speedLevel = 0;
+            nextSpeedIncreaseScore = 2000;
+            enemySpawnRate = 3000; // 初始敵人出現速度
+            nextSpawnRateDecreaseScore = 1000;
+            gameStartTime = Date.now(); // 記錄遊戲開始時間
+
+
+            player = new Player();
+            bullets = [];
+            enemies = [];
+            particles = [];
+            keys = {
+                left: false,
+                right: false,
+                up: false,
+                down: false,
+                space: false
+            };
+
+            // 清除之前的計時器
+            if (spawnTimeoutId) {
+                clearTimeout(spawnTimeoutId);
+            }
+            
+            // 開始敵人生成循環
+            spawnLoop();
+        }
+
+        // --- 產生敵人 ---
+        function spawnEnemy() {
+            if (isGameOver) return; // 遊戲結束時停止生成
+            enemies.push(new Enemy());
+        }
+        
+        function spawnLoop() {
+            if (isGameOver) return;
+            spawnEnemy();
+            spawnTimeoutId = setTimeout(spawnLoop, enemySpawnRate);
+        }
+
+        // --- 遊戲主循環 ---
+        function animate() {
+            if (isGameOver) return;
+
+            animationId = requestAnimationFrame(animate);
+
+            // --- 視覺優化：畫面清理與震動 ---
+            ctx.fillStyle = '#1e293b'; // 使用背景色完全覆蓋，避免殘影
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save(); // 儲存畫布狀態
+            
+            // 處理震動效果
+            if (shakeDuration > 0) {
+                const dx = (Math.random() - 0.5) * 10;
+                const dy = (Math.random() - 0.5) * 10;
+                ctx.translate(dx, dy);
+                shakeDuration--;
+            }
+
+            // --- 繪製星空 ---
+            stars.forEach(star => star.update());
+
+            // 更新玩家
+            player.velocity.x = 0;
+            player.velocity.y = 0;
+            const currentPlayerSpeed = 4 + speedLevel;
+            if (keys.left) player.velocity.x = -currentPlayerSpeed;
+            if (keys.right) player.velocity.x = currentPlayerSpeed;
+            if (keys.up) player.velocity.y = -currentPlayerSpeed;
+            if (keys.down) player.velocity.y = currentPlayerSpeed;
+            player.update();
+            
+            // 處理射擊
+            if (keys.space && Date.now() - lastShotTime > shootCooldown) {
+                lastShotTime = Date.now();
+                player.shoot();
+            }
+
+            // 更新粒子效果
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const particle = particles[i];
+                if (particle.alpha <= 0) {
+                    particles.splice(i, 1);
+                } else {
+                    particle.update();
+                }
+            }
+
+            // 更新子彈
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const bullet = bullets[i];
+                bullet.update();
+                // 移除飛出畫布的子彈
+                if (bullet.y + bullet.height < 0) {
+                    bullets.splice(i, 1);
+                }
+            }
+
+            // 更新敵人
+            for (let enemyIndex = enemies.length - 1; enemyIndex >= 0; enemyIndex--) {
+                const enemy = enemies[enemyIndex];
+                if (!enemy) continue; // 安全檢查
+
+                enemy.update();
+
+                // 檢查敵人是否與玩家碰撞
+                if (
+                    !isInvincible && // 只有在非無敵狀態下才會碰撞
+                    enemy.x < player.x + player.width &&
+                    enemy.x + enemy.width > player.x &&
+                    enemy.y < player.y + player.height &&
+                    enemy.y + enemy.height > player.y
+                ) {
+                    playerHit();
+                    // 移除撞到玩家的敵人
+                    enemies.splice(enemyIndex, 1);
+                    continue; // 敵人已移除，處理下一個
+                }
+                
+                // 移除飛出畫布的敵人，不再因此結束遊戲
+                const offScreenBuffer = 100; // 額外緩衝區
+                if (
+                    enemy.x < -offScreenBuffer ||
+                    enemy.x > canvas.width + offScreenBuffer ||
+                    enemy.y < -offScreenBuffer ||
+                    enemy.y > canvas.height + offScreenBuffer
+                ) {
+                    enemies.splice(enemyIndex, 1);
+                    continue; // 敵人已移除，處理下一個
+                }
+
+                // 檢查子彈是否擊中敵人
+                for (let bulletIndex = bullets.length - 1; bulletIndex >= 0; bulletIndex--) {
+                    const bullet = bullets[bulletIndex];
+                    if (!bullet) continue; // 安全檢查
+
+                    if (
+                        bullet.x < enemy.x + enemy.width &&
+                        bullet.x + bullet.width > enemy.x &&
+                        bullet.y < enemy.y + enemy.height &&
+                        bullet.y + bullet.height > enemy.y
+                    ) {
+                        // 產生爆炸效果
+                        for (let i = 0; i < 15; i++) {
+                            particles.push(new Particle(bullet.x, bullet.y, enemy.color));
+                        }
+                        
+                        // 移除子彈和敵人 (因為是反向迴圈，所以是安全的)
+                        enemies.splice(enemyIndex, 1);
+                        bullets.splice(bulletIndex, 1);
+                        
+                        // 增加分數
+                        score += 100;
+                        killCount++; // 增加擊殺數
+                        scoreEl.textContent = score;
+                        killCountEl.textContent = killCount;
+                        checkSkillUnlock(); // 檢查是否解鎖技能
+                        
+                        // 每擊殺5隻敵人，啟動散彈槍
+                        if (killCount > 0 && killCount % 5 === 0) {
+                            activateSpreadShot();
+                            showSkillNotification("散彈槍！", "獲得 5 秒散彈火力");
+                        }
+
+                        // 敵人已被擊中，跳出子彈迴圈，繼續處理下一個敵人
+                        break; 
+                    }
+                }
+            }
+            
+            ctx.restore(); // 恢復畫布狀態，避免震動影響下一幀的背景繪製
+        }
+        
+        // --- 技能系統 ---
+        function checkSkillUnlock() {
+            // 固定分數的一次性技能解鎖
+            if (score >= 1000 && !unlockedSkills.initialBoost) {
+                unlockedSkills.initialBoost = true;
+                shootCooldown = 300;
+                showSkillNotification("火力強化！", "射速提升");
+            }
+            if (score >= 2000 && !unlockedSkills.fastShoot) {
+                unlockedSkills.fastShoot = true;
+                shootCooldown = 250; // 射速翻倍
+                showSkillNotification("快速射擊！", "射速翻倍");
+            }
+            if (score >= 4000 && !unlockedSkills.tripleShot) {
+                unlockedSkills.tripleShot = true;
+                showSkillNotification("三連發！", "一次發射三發子彈");
+            }
+            if (score >= 6000 && !unlockedSkills.bomb) {
+                unlockedSkills.bomb = true;
+                bombs++;
+                bombsEl.textContent = bombs;
+                showSkillNotification("離子炸彈！", "獲得一枚炸彈，按 B 使用");
+            }
+            if (score >= 8000 && !unlockedSkills.infiniteAmmo) {
+                unlockedSkills.infiniteAmmo = true;
+                shootCooldown = 0; // 射擊冷卻歸零，實現無限發射
+                showSkillNotification("核彈啟動！", "獲得無限火力！");
+            }
+
+            // 6000分後，每500分獲得一個炸彈的重複獎勵
+            // 使用 while 迴圈確保一次獲得大量分數時，能正確解鎖所有獎勵
+            while (score >= nextBombUnlockScore) {
+                bombs++;
+                bombsEl.textContent = bombs;
+                showSkillNotification("火力支援！", `在 ${nextBombUnlockScore} 分獲得一枚額外炸彈`);
+                nextBombUnlockScore += 500; // 設定下一個目標分數
+            }
+
+            // 每2000分提升速度
+            while (score >= nextSpeedIncreaseScore) {
+                speedLevel++;
+                showSkillNotification("速度提升！", `基礎速度增加`);
+                nextSpeedIncreaseScore += 2000;
+            }
+
+            // 每1000分提升敵人出現速度
+            while (score >= nextSpawnRateDecreaseScore) {
+                if (enemySpawnRate > 500) { // 設定最快速度為 0.5 秒
+                    enemySpawnRate -= 200;
+                    showSkillNotification("敵人增援！", "出現速度加快");
+                }
+                nextSpawnRateDecreaseScore += 1000;
+            }
+        }
+
+        function showSkillNotification(title, description) {
+            skillText.innerHTML = `${title}<br><span class="text-sm text-slate-300">${description}</span>`;
+            skillNotification.classList.remove('opacity-0', 'scale-90');
+            skillNotification.classList.add('opacity-100', 'scale-100');
+            setTimeout(() => {
+                skillNotification.classList.add('opacity-0', 'scale-90');
+                skillNotification.classList.remove('opacity-100', 'scale-100');
+            }, 3000); // 提示顯示3秒
+        }
+        
+        function useBomb() {
+            if (bombs > 0) {
+                bombs--;
+                bombsEl.textContent = bombs;
+                // 產生大量爆炸效果並清除敵人
+                enemies.forEach(enemy => {
+                    for (let i = 0; i < 25; i++) {
+                        particles.push(new Particle(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2, enemy.color));
+                    }
+                });
+                enemies = []; // 清空敵人陣列
+            }
+        }
+ 
+        function playerHit() {
+            if (isInvincible) return; // 避免在無敵時重複觸發
+ 
+            lives--;
+            livesEl.textContent = lives;
+            
+            // 觸發震動效果
+            shakeDuration = 15; // 震動15幀
+ 
+            if (lives <= 0) {
+                endGame();
+            } else {
+                // 玩家受傷，進入短暫無敵
+                isInvincible = true;
+                
+                // 清空畫面上的敵人，給予喘息空間
+                enemies.forEach(enemy => {
+                    for (let i = 0; i < 15; i++) {
+                        particles.push(new Particle(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2, enemy.color));
+                    }
+                });
+                enemies = [];
+ 
+                // 2秒後解除無敵
+                setTimeout(() => {
+                    isInvincible = false;
+                }, 2000);
+            }
+            
+            // 玩家受傷時，取消散彈槍效果
+            if (isSpreadShotActive) {
+                isSpreadShotActive = false;
+                clearTimeout(spreadShotTimerId);
+            }
+        }
+
+        // --- 啟動散彈槍 ---
+        function activateSpreadShot() {
+            isSpreadShotActive = true;
+            
+            // 清除上一個計時器（如果有的話），重置5秒
+            if (spreadShotTimerId) {
+                clearTimeout(spreadShotTimerId);
+            }
+            
+            // 5秒後自動關閉
+            spreadShotTimerId = setTimeout(() => {
+                isSpreadShotActive = false;
+            }, 5000); // 5000毫秒 = 5秒
+        }
+
+
+        // --- 控制處理 ---
+        window.addEventListener('keydown', ({ key }) => {
+            switch (key) {
+                case 'ArrowLeft':
+                    keys.left = true;
+                    break;
+                case 'ArrowRight':
+                    keys.right = true;
+                    break;
+                case 'ArrowUp':
+                    keys.up = true;
+                    break;
+                case 'ArrowDown':
+                    keys.down = true;
+                    break;
+                case ' ': // 空白鍵
+                    keys.space = true;
+                    break;
+                case 'b':
+                case 'B':
+                    if (unlockedSkills.bomb) {
+                        useBomb();
+                    }
+                    break;
+                case 'r': // 快速重新開始
+                case 'R':
+                    if (isGameOver) {
+                        startGame();
+                    }
+                    break;
+            }
+        });
+
+        window.addEventListener('keyup', ({ key }) => {
+            switch (key) {
+                case 'ArrowLeft':
+                    keys.left = false;
+                    break;
+                case 'ArrowRight':
+                    keys.right = false;
+                    break;
+                case 'ArrowUp':
+                    keys.up = false;
+                    break;
+                case 'ArrowDown':
+                    keys.down = false;
+                    break;
+                case ' ': // 空白鍵
+                    keys.space = false;
+                    break;
+            }
+        });
+        
+        // --- 遊戲流程控制 ---
+        function startGame() {
+            init();
+            animate();
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            gameOverScreen.classList.remove('flex'); // 確保移除 flex
+        }
+
+        function endGame() {
+            isGameOver = true;
+            cancelAnimationFrame(animationId);
+            clearTimeout(spawnTimeoutId); // 停止產生敵人
+            if (spreadShotTimerId) clearTimeout(spreadShotTimerId); // 停止散彈槍計時器
+            
+            finalScore.textContent = score;
+            // 更新新的數據面板
+            document.getElementById('finalKills').textContent = killCount;
+            document.getElementById('finalBombs').textContent = bombs;
+
+            gameOverScreen.classList.remove('hidden');
+            gameOverScreen.classList.add('flex'); // 顯示 flex
+        }
+
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', startGame);
+
+        // 響應式畫布
+        window.addEventListener('resize', () => {
+            canvasWidth = Math.min(window.innerWidth - 20, 700);
+            canvasHeight = Math.min(window.innerHeight - 150, 500);
+            canvas.width = canvasWidth;
+            canvas.height = canvasHeight;
+            // 重新開始遊戲以適應新尺寸，或者你可以更複雜地調整所有物件位置
+            if (!startScreen.classList.contains('hidden')) return; // 如果遊戲還沒開始，就不用重置
+            endGame(); // 尺寸改變時，結束當前遊戲讓玩家重來
+        });
+    </script>
+</body>
+</html>
